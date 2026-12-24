@@ -14,6 +14,8 @@ Install it once. The ships, aircraft and missiles of the mods below appear in BO
 
 Automatic turrets on BOTE ships also fire only at their own targets.
 
+The FQ-102 Hydra takes off from its launcher truck on BOTE ships too, facing the stern. On the Atlas, whose pad is ahead of the bridge, it faces the bow.
+
 The Destrier's bridge screen shows what each turret is tracking, the state of the hull and incoming missiles.
 
 ## Installing

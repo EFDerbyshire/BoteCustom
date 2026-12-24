@@ -14,12 +14,13 @@ namespace BoteCustom;
 [BepInDependency("com.minec.bote")]
 [BepInDependency(Expansion2082.Guid, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency("AryxNavalExpansion", BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency(HydraLaunch.Guid, BepInDependency.DependencyFlags.SoftDependency)]
 // The separate patches this one replaces. Together they would add everything twice.
 [BepInIncompatibility("com.minec.Bote2082Compat")]
 [BepInIncompatibility("phoenix.shippack.bote")]
 [BepInIncompatibility("bote.moddedaircraft")]
 [BepInIncompatibility("bote.turretfix")]
-[BepInPlugin("bote.custom", "BOTE Custom", "1.1.2")]
+[BepInPlugin("bote.custom", "BOTE Custom", "1.2.0")]
 public class Plugin : BaseUnityPlugin
 {
 	internal static ManualLogSource Log;
