@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- dotnet build -c Release -p:GameDir="<Nuclear Option folder>" -p:BoteDll=<Bote dll> -p:BlueprinterDll=<Blueprinter dll> -->
+    <PropertyGroup>
+        <TargetFramework>netstandard2.1</TargetFramework>
+        <AssemblyName>BoteCustom</AssemblyName>
+        <RootNamespace>BoteCustom</RootNamespace>
+        <Version>1.0.0</Version>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <NoWarn>MSB3277;CS0436</NoWarn>
+        <LangVersion>latest</LangVersion>
+        <GenerateDependencyFile>false</GenerateDependencyFile>
+        <DebugType>embedded</DebugType>
+        <PathMap>$(MSBuildProjectDirectory)=/BoteCustom</PathMap>
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+        <GameManagedDir>$(GameDir)/NuclearOption_Data/Managed</GameManagedDir>
+        <BepInExDir>$(GameDir)/BepInEx/core</BepInExDir>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="src/**/*.cs"/>
+        <EmbeddedResource Include="assets/bote_2082compat.nobp" LogicalName="BoteCustom.bote_2082compat.nobp"/>
+        <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all"/>
+    </ItemGroup>
+    <ItemGroup>
+        <Reference Include="Assembly-CSharp" HintPath="$(GameManagedDir)/Assembly-CSharp.dll" Publicize="true" Private="false"/>
+        <Reference Include="BoscaliOceanTrainingExercise" HintPath="$(BoteDll)" Publicize="true" Private="false"/>
+        <Reference Include="com.nikkorap.blueprinter" HintPath="$(BlueprinterDll)" Publicize="true" Private="false"/>
+        <Reference Include="Mirage" HintPath="$(GameManagedDir)/Mirage.dll" Private="false"/>
+        <Reference Include="UniTask" HintPath="$(GameManagedDir)/UniTask.dll" Private="false"/>
+        <Reference Include="0Harmony" HintPath="$(BepInExDir)/0Harmony.dll" Private="false"/>
+        <Reference Include="BepInEx" HintPath="$(BepInExDir)/BepInEx.dll" Private="false"/>
+        <Reference Include="$(GameManagedDir)/UnityEngine*.dll" Private="false"/>
+    </ItemGroup>
+</Project>
