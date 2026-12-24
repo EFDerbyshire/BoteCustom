@@ -40,6 +40,8 @@ internal static class HydraLaunch
 	{
 		private static bool Prepare() => Installed;
 
+		// BOTE spawns the aircraft in a prefix of its own, so a later change to the position comes too late.
+		[HarmonyPriority(Priority.First)]
 		private static void Prefix(GameObject prefab, ref GlobalPosition globalPosition, ref Quaternion rotation, Hangar spawningHangar)
 		{
 			if (!OnShip(spawningHangar) || !prefab.TryGetComponent<Aircraft>(out var drone) || drone.definition.jsonKey != Key) return;
