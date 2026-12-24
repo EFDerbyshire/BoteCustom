@@ -24,8 +24,8 @@ internal static class ShipScreenPatch
 
 internal sealed class ShipScreen : HUDApp
 {
-	private const float Interval = 0.25f, LineHeight = 24f;
-	private const int SectionRows = 3, MissileRows = 4;
+	private const float Interval = 0.25f;
+	private const int SectionRows = 3, MissileRows = 3;
 
 	private static readonly Dictionary<string, string> SectionNames = new()
 	{
@@ -35,9 +35,9 @@ internal sealed class ShipScreen : HUDApp
 		["Armour_FL"] = "Port belt fwd 1", ["Armour_FR"] = "Stbd belt fwd 1",
 		["Armour_FFL"] = "Port belt fwd 2", ["Armour_FFR"] = "Stbd belt fwd 2",
 		["Armour_FFFL"] = "Port belt fwd 3", ["Armour_FFFR"] = "Stbd belt fwd 3",
-		["Turret_A_Base"] = "Main turret 1 base", ["Turret_X_Base"] = "Main turret 2 base", ["Turret_C_Base"] = "Main turret 3 base",
+		["Turret_A_Base"] = "Turret 1 base", ["Turret_X_Base"] = "Turret 2 base", ["Turret_C_Base"] = "Turret 3 base",
 		["Bow_F"] = "Bow", ["Bow_R"] = "Forward hull", ["Missile_Deck"] = "Missile deck", ["Exhaust"] = "Funnel",
-		["SuperStructure_F"] = "Fwd superstructure", ["SuperStructure_R"] = "Aft superstructure",
+		["SuperStructure_F"] = "Fwd structure", ["SuperStructure_R"] = "Aft structure",
 		["Mast_F"] = "Fwd mast", ["Mast_R"] = "Aft mast", ["Platform_L"] = "Port platform", ["Platform_R"] = "Stbd platform"
 	};
 
@@ -73,15 +73,16 @@ internal sealed class ShipScreen : HUDApp
 		area.anchorMax = Vector2.one;
 		area.offsetMin = area.offsetMax = Vector2.zero;
 		display.gauges = gauges;
-		// The canvas is 1024 x 512, the target camera covers the top left of it.
-		display.turretText = Text(area, gauges.massValue.font, 600f, 8f, 418f, 344f);
-		display.damageText = Text(area, gauges.massValue.font, 10f, 372f, 494f, 134f);
-		display.missileText = Text(area, gauges.massValue.font, 524f, 372f, 494f, 134f);
+		// The console shows parts of the 1024 x 512 canvas: the top 361 rows on the upper monitor, with the target camera over
+		// the left 589 columns, and below it 428-618 x 366-511 and 798-988 x 362-508 on two small ones. The rest is never seen.
+		display.turretText = Text(area, gauges.massValue.font, 18f, 600f, 8f, 418f, 344f);
+		display.damageText = Text(area, gauges.massValue.font, 14f, 436f, 374f, 178f, 132f);
+		display.missileText = Text(area, gauges.massValue.font, 14f, 805f, 370f, 178f, 132f);
 		// Last, so it writes over the mass and thrust readouts after the gauges have.
 		apps.apps = apps.apps.Where(a => a.gameObject.activeInHierarchy).Append(display).ToArray();
 	}
 
-	private static TextMeshProUGUI Text(Transform parent, TMP_FontAsset font, float left, float top, float width, float height)
+	private static TextMeshProUGUI Text(Transform parent, TMP_FontAsset font, float size, float left, float top, float width, float height)
 	{
 		var text = new GameObject("Text", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
 		text.gameObject.layer = parent.gameObject.layer;
@@ -91,7 +92,7 @@ internal sealed class ShipScreen : HUDApp
 		area.anchoredPosition = new Vector2(left, -top);
 		area.sizeDelta = new Vector2(width, height);
 		text.font = font;
-		text.fontSize = 18f;
+		text.fontSize = size;
 		text.richText = true;
 		text.textWrappingMode = TextWrappingModes.NoWrap;
 		text.overflowMode = TextOverflowModes.Truncate;
@@ -175,7 +176,7 @@ internal sealed class ShipScreen : HUDApp
 
 	private string Turrets()
 	{
-		var lines = Header();
+		var lines = Header(24f);
 		var holding = !SceneSingleton<CombatHUD>.i.turretAutoControl;
 		lines.Append($"TURRETS<pos=60%>{(holding ? Colour(warn, "HOLD FIRE") : Colour(good, "ENGAGE AT WILL"))}\n");
 		foreach (var (name, turret) in turrets)
@@ -205,18 +206,19 @@ internal sealed class ShipScreen : HUDApp
 	{
 		var states = sections.Select(s => (s.Name, State: State(s.Part), Health: Health(s.Part))).ToList();
 		var capacity = Mathf.Clamp01(damage.damageControlAvailable / repairCapacity);
-		var lines = Header();
-		lines.Append($"DAMAGE CONTROL<pos=52%>REPAIR CAPACITY {Colour(capacity > 0.5f ? good : capacity > 0f ? warn : bad, $"{capacity * 100f:0}%")}\n");
+		var lines = Header(18f);
+		lines.Append("DAMAGE CONTROL\n");
+		lines.Append($"Flood control<pos=80%>{Colour(capacity > 0.5f ? good : capacity > 0f ? warn : bad, $"{capacity * 100f:0}%")}\n");
+		lines.Append($"Hull<pos=80%>{states.Average(s => s.Health) * 100f:0}%\n");
 		lines.Append(engines.Any(e => e != null && e.enabled && e.thrust > 0f) ? Colour(good, "ENGINE") : Colour(bad, "ENGINE OUT"));
-		lines.Append("<pos=26%>").Append(ship.radar == null ? Colour(bad, "NO RADAR") : ship.radar.activated ? Colour(good, "RADAR") : "RADAR OFF");
-		lines.Append($"<pos=52%>HULL {states.Average(s => s.Health) * 100f:0}%\n");
+		lines.Append("<pos=60%>").Append(ship.radar == null ? Colour(bad, "NO RADAR") : ship.radar.activated ? Colour(good, "RADAR") : "RADAR OFF").Append('\n');
 
 		var hurt = states.Where(s => s.State != Condition.Sound).OrderByDescending(s => s.State).ThenBy(s => s.Health).ToList();
 		if (hurt.Count == 0) lines.Append(Colour(good, "All sections sound"));
 		// The last line is for either one more section or the number that did not fit.
 		var shown = hurt.Count > SectionRows ? SectionRows - 1 : hurt.Count;
 		foreach (var section in hurt.Take(shown))
-			lines.Append($"{section.Name}<pos=52%>{Colour(section.State >= Condition.Leaking ? bad : warn, section.State.ToString().ToUpperInvariant())}<pos=87%>{section.Health * 100f:0}%\n");
+			lines.Append($"{section.Name}<pos=69%>{Colour(section.State >= Condition.Leaking ? bad : warn, section.State == Condition.Damaged ? $"{section.Health * 100f:0}%" : section.State.ToString().ToUpperInvariant())}\n");
 		if (hurt.Count > shown) lines.Append($"+{hurt.Count - shown} more damaged");
 		return lines.ToString();
 	}
@@ -243,15 +245,14 @@ internal sealed class ShipScreen : HUDApp
 		var here = ship.transform.position;
 		var known = ship.GetMissileWarningSystem().knownMissiles.Where(m => m != null && !m.disabled)
 			.Select(m => (Missile: m, Offset: m.transform.position - here)).OrderBy(m => m.Offset.sqrMagnitude).ToList();
-		var lines = Header();
-		lines.Append($"INCOMING MISSILES<pos=53%>{(known.Count == 0 ? Colour(good, "NONE DETECTED") : Colour(bad, known.Count.ToString()))}\n");
-		var shown = known.Count > MissileRows ? MissileRows - 1 : known.Count;
-		foreach (var (missile, offset) in known.Take(shown))
+		var lines = Header(18f);
+		lines.Append(known.Count == 0 ? $"INCOMING\n{Colour(good, "NONE DETECTED")}" : Colour(bad, $"INCOMING<pos=80%>{known.Count}\n"));
+		foreach (var (missile, offset) in known.Take(MissileRows))
 		{
 			var time = TimeToImpact(offset, missile.rb.linearVelocity - ship.rb.linearVelocity);
-			lines.Append($"{Short(missile.definition.unitName, 15)}<pos=33%>{missile.GetSeekerType()}<pos=53%>{Bearing(ship.transform.forward, offset)}<pos=73%>{UnitConverter.DistanceReading(offset.magnitude)}<pos=88%>{(time < 1000f ? $"~{time:0}s" : "")}\n");
+			lines.Append($"{Short(missile.definition.unitName, 15)}<pos=69%>{missile.GetSeekerType().Replace("INS / Opt.", "INS/OPT")}\n");
+			lines.Append($"<pos=4%>{Bearing(ship.transform.forward, offset)}<pos=47%>{UnitConverter.DistanceReading(offset.magnitude)}<pos=77%>{(time < 1000f ? $"~{time:0}s" : "")}\n");
 		}
-		if (known.Count > shown) lines.Append($"+{known.Count - shown} more");
 		return lines.ToString();
 	}
 
@@ -269,7 +270,7 @@ internal sealed class ShipScreen : HUDApp
 		return angle == 0 ? "AHEAD" : Math.Abs(angle) == 180 ? "ASTERN" : $"{(angle < 0 ? "PORT" : "STBD")} {Math.Abs(angle)}°";
 	}
 
-	private static StringBuilder Header() => new($"<line-height={LineHeight}>");
+	private static StringBuilder Header(float lineHeight) => new($"<line-height={lineHeight}>");
 	private static string Colour(string colour, string text) => $"<color={colour}>{text}</color>";
 	// Player names can hold anything, so they are never read as formatting.
 	private static string Short(string text, int length) => $"<noparse>{(text.Length <= length ? text : text.Substring(0, length - 1) + ".")}</noparse>";
