@@ -49,6 +49,11 @@ internal static class WeaponPatches
 {
 	private static Turret BuiltIn(Hardpoint hardpoint) => hardpoint.transform.TryGetComponent<TurretBase>(out var place) ? place.builtIn : hardpoint.transform.GetComponent<Turret>();
 
+	// The turret that stands there now: the ship's own, or the one swapped in.
+	internal static Turret Fitted(Hardpoint hardpoint) =>
+		hardpoint.spawnedPrefab == null || hardpoint.transform == null ? null
+		: PlayerShips.Mounts.ContainsKey(hardpoint.mount.WeaponMount) ? BuiltIn(hardpoint) : hardpoint.spawnedPrefab.GetComponentInChildren<Turret>();
+
 	// The weapons are already on the hull; fitting the mount hands them to the weapon manager.
 	[HarmonyPatch(typeof(Hardpoint), nameof(Hardpoint.SpawnMount))]
 	[HarmonyPostfix]

@@ -19,7 +19,7 @@ namespace BoteCustom;
 [BepInIncompatibility("phoenix.shippack.bote")]
 [BepInIncompatibility("bote.moddedaircraft")]
 [BepInIncompatibility("bote.turretfix")]
-[BepInPlugin("bote.custom", "BOTE Custom", "1.0.0")]
+[BepInPlugin("bote.custom", "BOTE Custom", "1.1.0")]
 public class Plugin : BaseUnityPlugin
 {
 	internal static ManualLogSource Log;

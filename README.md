@@ -14,6 +14,8 @@ Install it once. The ships, aircraft and missiles of the mods below appear in BO
 
 Automatic turrets on BOTE ships also fire only at their own targets.
 
+The Destrier's bridge screen shows what each turret is tracking, the state of the hull and incoming missiles.
+
 ## Installing
 You need Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases), [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases) 2.2.2 and BOTE 1.5.5 for game version 0.35.
 
