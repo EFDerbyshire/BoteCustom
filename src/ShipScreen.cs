@@ -23,6 +23,21 @@ internal static class ShipScreenPatch
 	}
 }
 
+// The game always draws a fighter's sweep, 26 degrees to either side of the bow. This draws what the ship's radar really covers.
+[HarmonyPatch(typeof(TacScreen), nameof(TacScreen.ScanRadar))]
+internal static class RadarSweepPatch
+{
+	private static void Postfix(TacScreen __instance)
+	{
+		if (!__instance.aircraft.definition.IsShipDefinition() || __instance.aircraft.radar is not Radar radar) return;
+		__instance.scanLine.transform.localEulerAngles = Vector3.forward * SweepAngle(radar.radarCone, Time.timeSinceLevelLoad);
+	}
+
+	// One turn or one swing there and back in 4 seconds, the time between scans. The cone is measured from the bow, and 0 is no limit.
+	internal static float SweepAngle(float cone, float time) =>
+		cone <= 0f || cone >= 180f ? time * -90f % 360f : Mathf.Sin(time * 0.5f * Mathf.PI) * cone;
+}
+
 internal sealed class ShipScreen : HUDApp
 {
 	private const float Interval = 0.25f;
@@ -78,6 +93,8 @@ internal sealed class ShipScreen : HUDApp
 		}
 		// The Expansion 2082 ships have no weapon panel.
 		foreach (var panel in hidden.Append(canvas.Find("RightPanel/WeaponPanel")).Where(p => p != null)) panel.gameObject.SetActive(false);
+
+		if (screen.radarCone != null) screen.radarCone.gameObject.SetActive(false); // the fighter's cone, see RadarSweepPatch
 
 		var display = new GameObject("ShipScreen", typeof(RectTransform)).AddComponent<ShipScreen>();
 		display.gameObject.layer = canvas.gameObject.layer;
