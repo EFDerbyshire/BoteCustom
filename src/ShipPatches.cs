@@ -135,6 +135,20 @@ internal static class ShellPatches
 	private static bool Prefix(InertialSeekerShell __instance) => __instance.targetUnit != null;
 }
 
+// A shell with a delayed fuse (the 406mm) digs into the ground, where the game waits for it to stop before it explodes.
+// Gravity keeps it sinking, so it never does. It explodes where it hits instead. Hits on ships keep the delay.
+[HarmonyPatch(typeof(Missile), nameof(Missile.DetectCollisions))]
+internal static class ShellGroundPatch
+{
+	private static void Postfix(Missile __instance)
+	{
+		if (!__instance.underground || __instance.disabled || __instance.seeker is not InertialSeekerShell) return;
+		// The game has just moved the shell half a metre into the ground.
+		__instance.transform.position -= __instance.rb.linearVelocity.normalized * 0.5f;
+		__instance.Detonate(Vector3.up, hitArmor: false, hitTerrain: true);
+	}
+}
+
 [HarmonyPatch(typeof(UnitPart), nameof(UnitPart.SetLivery))]
 internal static class LiveryPatches
 {
