@@ -16,7 +16,7 @@ Automatic turrets on BOTE ships also fire only at their own targets.
 
 The FQ-102 Hydra takes off from its launcher truck on BOTE ships too, facing the stern. On the Atlas, whose pad is ahead of the bridge, it faces the bow.
 
-The Destrier's bridge screen shows what each turret is tracking, the state of the hull and incoming missiles.
+The bridge screens show what each turret is tracking, the state of the hull, incoming missiles and, where there is room, what is on board to deploy. The Annex keeps its own screen.
 
 ## Installing
 You need Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases), [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases) 2.2.2 and BOTE 1.5.5 for game version 0.35.
