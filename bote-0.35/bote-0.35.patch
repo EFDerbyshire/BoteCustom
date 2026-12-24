@@ -1,0 +1,549 @@
+diff --git a/src/AircraftShipPart.cs b/src/AircraftShipPart.cs
+index 197b838..f802553 100644
+--- a/src/AircraftShipPart.cs
++++ b/src/AircraftShipPart.cs
+@@ -51,35 +51,35 @@ public class AircraftShipPart : ShipPart
+             parentUnit.rb.mass = CalcMassWithChildren();
+         }
+ 
+-        if (attachInfo == null && physicsAttachedPart != null)
++        if (!attachInfo.Valid && physicsAttachedPart != null)
+         {
+ 	        CreateAttachInfo(physicsAttachedPart);
+         }
+ 	}
+ 
+-	public override void UnitPart_OnParentDetached(UnitPart parentPart)
++	public override void UnitPart_OnParentDetach(UnitPart parentPart)
+ 	{
+ 		rb = parentPart.rb;
+-		if (parentUnit.remoteSim && !detachedFromUnit)
++		if (parentUnit.remoteSim && !attachInfo.Detached)
+ 		{
+ 			JobManager.Add(SetupJob());
+ 		}
+ 		BaseReversePatches.UnitPartOnParentDetached(this, parentPart);
+ 	}
+ 
+-	public override void Detach(Vector3 velocity, Vector3 relativePos)
++	public override void Break(Vector3 velocity, Vector3 relativePos)
+ 	{
+-	    Rigidbody connectedBody = attachInfo.parentPart.rb;
++	    Rigidbody connectedBody = attachInfo.ParentPart.rb;
+ 	    bridge.damageControlAvailable -= originalDisplacement;
+ 	    if (simplePhysics)
+ 	    {
+ 		    base.xform.SetParent(null);
+ 		    rb = base.gameObject.AddComponent<Rigidbody>() ?? rb;
+ 		    rb.mass = CalcMassWithChildren();
+-		    attachInfo.parentPart.rb.mass -= rb.mass;
++		    attachInfo.ParentPart.rb.mass -= rb.mass;
+ 		    rb.interpolation = RigidbodyInterpolation.Interpolate;
+ 		    rb.velocity = velocity;
+-		    rb.angularVelocity = attachInfo.parentPart.rb.angularVelocity;
++		    rb.angularVelocity = attachInfo.ParentPart.rb.angularVelocity;
+ 		    rb.maxLinearVelocity = 60f;
+ 	    }
+ 
+@@ -107,13 +107,13 @@ public class AircraftShipPart : ShipPart
+ 	        configurableJoint.lowAngularXLimit = softJointLimit;
+ 	        configurableJoint.angularYLimit = softJointLimit;
+ 	        configurableJoint.angularZLimit = softJointLimit;
+-	        configurableJoint.anchor = (base.xform.InverseTransformPoint(attachInfo.parentPart.xform.position) + attachInfo.localPosition) / 2f;
++	        configurableJoint.anchor = (base.xform.InverseTransformPoint(attachInfo.ParentPart.xform.position) + attachInfo.LocalPosition) / 2f;
+ 	        float breakForce = rb.mass * breakJointStrength;
+ 	        configurableJoint.breakForce = breakForce;
+ 	    }*/
+ 	    displacement *= 0f;
+ 	    Flood();
+-	    ShipPart shipPart = attachInfo.parentPart as ShipPart;
++	    ShipPart shipPart = attachInfo.ParentPart as ShipPart;
+ 	    if (shipPart)
+ 	    {
+ 		    shipPart.displacement *= 0.5f;
+@@ -152,11 +152,11 @@ public class AircraftShipPart : ShipPart
+ 	
+ 	public void CreateRB(Vector3 velocity, Vector3 position)
+ 	{
+-		if (mass == 0f || attachInfo == null || (rb != null && rb != parentUnit.rb))
++		if (mass == 0f || !attachInfo.Valid || (rb != null && rb != parentUnit.rb))
+ 		{
+ 			if (rb == null)
+ 			{
+-				Debug.LogError($"Couldn't find rb for part {base.gameObject}, attachInfo.parentPart = {attachInfo.parentPart}");
++				Debug.LogError($"Couldn't find rb for part {base.gameObject}, attachInfo.ParentPart = {attachInfo.ParentPart}");
+ 			}
+ 			rb?.mass = mass;
+ 			if (unparent)
+@@ -167,7 +167,7 @@ public class AircraftShipPart : ShipPart
+ 		}
+ 		if (joints.Length != 0 && joints[0].connectedPart == null)
+ 		{
+-			joints[0].connectedPart = attachInfo.parentPart;
++			joints[0].connectedPart = attachInfo.ParentPart;
+ 		}
+ 
+ 		if (!base.gameObject.TryGetComponent<Rigidbody>(out rb))
+@@ -198,11 +198,11 @@ public class AircraftShipPart : ShipPart
+ 				joint.connectedBody = physicsAttachedPart.rb;
+ 			}
+ 		} 
+-		else if (attachInfo != null)
++		else if (attachInfo.Valid)
+ 		{
+ 			foreach (var joint in physicsJoints)
+ 			{
+-				joint.connectedBody = attachInfo.parentPart.rb;
++				joint.connectedBody = attachInfo.ParentPart.rb;
+ 			}
+ 		}
+ 		
+@@ -228,13 +228,13 @@ public class AircraftShipPart : ShipPart
+ 	
+ 	public void MergeWithParent()
+ 	{
+-		if (attachInfo == null || attachInfo.detachedFromParentPart)
++		if (!attachInfo.Valid || attachInfo.Broken)
+ 		{
+ 			return;
+ 		}
+-		base.xform.SetParent(attachInfo.parentPart.xform);
+-		base.xform.localPosition = attachInfo.localPosition;
+-		base.xform.localRotation = attachInfo.localRotation;
++		base.xform.SetParent(attachInfo.ParentPart.xform);
++		base.xform.localPosition = attachInfo.LocalPosition;
++		base.xform.localRotation = attachInfo.LocalRotation;
+ 		for (int i = 0; i < joints.Length; i++)
+ 		{
+ 			if (joints[i].joint != null)
+@@ -280,7 +280,7 @@ public class AircraftShipPart : ShipPart
+ 	{
+ 		if (bridge == null) return;
+         
+-		if (!compartmentalized && !detachedFromUnit && !parentUnit.disabled && !submerged && !(bridge.damageControlAvailable <= 0f))
++		if (!compartmentalized && !attachInfo.Detached && !parentUnit.disabled && !submerged && !(bridge.damageControlAvailable <= 0f))
+ 		{
+ 			float rate = 0.02f * leakRateMin;
+ 			leakRate -= rate;
+diff --git a/src/Cargo/DeployableUnit.cs b/src/Cargo/DeployableUnit.cs
+index 6cca7aa..d2e6532 100644
+--- a/src/Cargo/DeployableUnit.cs
++++ b/src/Cargo/DeployableUnit.cs
+@@ -114,7 +114,7 @@ public class DeployableAircraft : DeployableUnit
+ 		var ownerID = aircraft?.Player?.SteamID ?? 0;
+ 		UnitCountTracker.RegisterPendingAircraft(aircraft, unitDefinition, ownerID);
+ 		
+-		var result = airbase.TrySpawnAircraft(null, unitDefinition, new LiveryKey(randomLivery), loadout, fuelLevel);
++		var result = airbase.TrySpawnAircraft(null, unitDefinition, new LiveryKey(randomLivery), loadout, null, fuelLevel);
+ 		if (result.Allowed)
+ 		{
+ 			spawned = true;
+diff --git a/src/ForwardOperatingBase/FOBUIController.cs b/src/ForwardOperatingBase/FOBUIController.cs
+index 7bf4f22..6c8d76b 100644
+--- a/src/ForwardOperatingBase/FOBUIController.cs
++++ b/src/ForwardOperatingBase/FOBUIController.cs
+@@ -287,7 +287,7 @@ public class FOBUIController : MonoBehaviour
+ 			return false;
+ 		
+ 		float heldDuration = Time.unscaledTime - rightMouseDownTime;
+-		float maxClickDuration = Mathf.Max(PlayerSettings.clickDelay, 0.1f);
++		float maxClickDuration = Mathf.Max(PlayerSettings.pressDelay, 0.1f);
+ 		
+ 		rightMousePressed = false;
+ 		
+diff --git a/src/Patches/AircraftPatches.cs b/src/Patches/AircraftPatches.cs
+index ece2723..4e50322 100644
+--- a/src/Patches/AircraftPatches.cs
++++ b/src/Patches/AircraftPatches.cs
+@@ -46,6 +46,10 @@ public class AircraftPatches
+ 		}
+ 		foreach (UnitPart item2 in __instance.partLookup)
+ 		{
++			// 0.35 turns joints with 20+ solver iterations into sprung hinges, which lets heavy ship parts like bridges swing loose
++			if (item2 is AeroPart aero)
++				foreach (var joint in aero.joints)
++					if (joint.solverIterations >= 20) joint.solverIterations = 19;
+ 			(item2 as AeroPart)?.CreateJoints();
+ 		}
+ 		__instance.simplePhysics = false;
+diff --git a/src/Patches/BaseReversePatches.cs b/src/Patches/BaseReversePatches.cs
+index 9e5cb86..bcfd6d1 100644
+--- a/src/Patches/BaseReversePatches.cs
++++ b/src/Patches/BaseReversePatches.cs
+@@ -13,12 +13,12 @@ public static class BaseReversePatches
+ 	public static void UnitPartAwake(UnitPart instance) { }
+ 	
+ 	[HarmonyReversePatch]
+-	[HarmonyPatch(typeof(UnitPart), "UnitPart_OnParentDetached")]
++	[HarmonyPatch(typeof(UnitPart), "UnitPart_OnParentDetach")]
+ 	[MethodImpl(MethodImplOptions.NoInlining)]
+ 	public static void UnitPartOnParentDetached(UnitPart instance, UnitPart parentPart) { }
+ 	
+ 	[HarmonyReversePatch]
+-	[HarmonyPatch(typeof(UnitPart), "Detach")]
++	[HarmonyPatch(typeof(UnitPart), "Break")]
+ 	[MethodImpl(MethodImplOptions.NoInlining)]
+ 	public static void UnitPartDetach(UnitPart instance, Vector3 velocity, Vector3 relativePos) { }
+ 
+diff --git a/src/Patches/Compat035Patches.cs b/src/Patches/Compat035Patches.cs
+new file mode 100644
+index 0000000..c3d413d
+--- /dev/null
++++ b/src/Patches/Compat035Patches.cs
+@@ -0,0 +1,58 @@
++using HarmonyLib;
++using UnityEngine;
++
++namespace BoscaliOceanTrainingExercise.Patches;
++
++// BOTE's prefabs were saved with 0.34 component layouts. Fields that 0.35 added or renamed
++// load as null on them; fill in the ones that otherwise throw.
++[HarmonyPatch]
++public static class Compat035Patches
++{
++	// New in 0.35. Null here throws in UpdateAudio every physics tick and in SetCockpitSounds,
++	// which aborts Aircraft.OnStartClient (no weapons, broken cameras, blank map).
++	[HarmonyPatch(typeof(Aircraft), nameof(Aircraft.Awake))]
++	[HarmonyPrefix]
++	private static void Aircraft_Awake_Prefix(Aircraft __instance)
++	{
++		if (__instance.useDirectionalAudio || __instance.distantAudio != null) return;
++		var source = __instance.gameObject.AddComponent<AudioSource>();
++		source.playOnAwake = false;
++		source.volume = 0f;
++		source.enabled = false;
++		__instance.distantAudio = source;
++	}
++
++	// 0.35 renamed Rearmer.Unit to attachedUnit, so the saved reference is lost.
++	[HarmonyPatch(typeof(Rearmer), nameof(Rearmer.Awake))]
++	[HarmonyPrefix]
++	private static bool Rearmer_Awake_Prefix(Rearmer __instance)
++	{
++		if (__instance.attachedUnit == null)
++			__instance.attachedUnit = __instance.GetComponentInParent<Unit>();
++		return __instance.attachedUnit != null;
++	}
++
++	[HarmonyPatch(typeof(SetGlobalParticles), nameof(SetGlobalParticles.Start))]
++	[HarmonyPrefix]
++	private static void SetGlobalParticles_Start_Prefix(SetGlobalParticles __instance)
++	{
++		__instance.systems.RemoveAll(s => s == null);
++	}
++
++	// New in 0.35: the 3D-HUD icon prefabs. Borrow them from a stock RadarWarning so warnings don't throw.
++	[HarmonyPatch(typeof(RadarWarning), nameof(RadarWarning.Start))]
++	[HarmonyPrefix]
++	private static void RadarWarning_Start_Prefix(RadarWarning __instance)
++	{
++		if (__instance.physicalRadarWarningIconPrefab != null && __instance.physicalJammingIconPrefab != null) return;
++		foreach (var stock in Resources.FindObjectsOfTypeAll<RadarWarning>())
++		{
++			if (stock.physicalRadarWarningIconPrefab == null) continue;
++			if (__instance.physicalRadarWarningIconPrefab == null) __instance.physicalRadarWarningIconPrefab = stock.physicalRadarWarningIconPrefab;
++			if (__instance.physicalJammingIconPrefab == null) __instance.physicalJammingIconPrefab = stock.physicalJammingIconPrefab;
++			if (__instance.radarWarningIconPrefab == null) __instance.radarWarningIconPrefab = stock.radarWarningIconPrefab;
++			if (__instance.jammingIconPrefab == null) __instance.jammingIconPrefab = stock.jammingIconPrefab;
++			return;
++		}
++	}
++}
+diff --git a/src/Patches/HardpointPatches.cs b/src/Patches/HardpointPatches.cs
+index b31059c..767fcb8 100644
+--- a/src/Patches/HardpointPatches.cs
++++ b/src/Patches/HardpointPatches.cs
+@@ -1,3 +1,4 @@
++using NuclearOption.SavedMission;
+ using System.Linq;
+ using HarmonyLib;
+ using UnityEngine;
+@@ -9,8 +10,10 @@ public class HardpointPatches
+ {
+ 	[HarmonyPatch(nameof(Hardpoint.SpawnMount))]
+ 	[HarmonyPostfix]
+-	private static void SpawnMount_Postfix(Aircraft aircraft, WeaponMount weaponMount, GameObject __result)
++	private static void SpawnMount_Postfix(Aircraft aircraft, Loadout.Mount mount, GameObject __result)
+ 	{
++		if (__result == null) return; // 0.35 returns null for a detached hardpoint
++		WeaponMount weaponMount = mount.WeaponMount;
+ 		foreach (var water in __result.GetComponentsInChildren<WaterEffect>())
+ 		{
+ 			water.unit = aircraft;
+diff --git a/src/Patches/RearmMissionControllerPatches.cs b/src/Patches/RearmMissionControllerPatches.cs
+index 0876db3..1744ec9 100644
+--- a/src/Patches/RearmMissionControllerPatches.cs
++++ b/src/Patches/RearmMissionControllerPatches.cs
+@@ -19,7 +19,7 @@ public static class RearmMissionControllerPatches
+ 		RearmMissionController.availableRearmersCache.Clear();
+ 		foreach (Rearmer rearmer in __instance.Rearmers)
+ 		{
+-			if (rearmer.Unit != requestingUnit && rearmer.Capacity > 0f && FastMath.InRange(a, rearmer.GetPosition(), rearmer.Range))
++			if (rearmer.attachedUnit != requestingUnit && rearmer.Capacity > 0f && FastMath.InRange(a, rearmer.GetPosition(), rearmer.Range))
+ 			{
+ 				RearmMissionController.availableRearmersCache.Add(rearmer);
+ 			}
+diff --git a/src/Patches/SpawnerPatches.cs b/src/Patches/SpawnerPatches.cs
+index bde498e..f7d356c 100644
+--- a/src/Patches/SpawnerPatches.cs
++++ b/src/Patches/SpawnerPatches.cs
+@@ -13,6 +13,7 @@ public static class SpawnerPatches
+     [HarmonyPrefix]
+     public static bool SpawnAircraft_Prefix(Spawner __instance, ref Aircraft __result, Player player, GameObject prefab, Loadout loadout, float fuelLevel, LiveryKey livery, GlobalPosition globalPosition, Quaternion rotation, Vector3 startingVel, Hangar spawningHangar, FactionHQ HQ, string uniqueName, float skill, float bravery)
+     {
++        rotation.Normalize();
+         if (HQ == null)
+             player = null;
+         PlayerRef networkPlayerRef = player?.PlayerRef ?? PlayerRef.Invalid;
+@@ -23,8 +24,6 @@ public static class SpawnerPatches
+         component.NetworkHQ = HQ;
+         component.NetworkUniqueName = uniqueName;
+         component.NetworkspawningHangar = spawningHangar;
+-        component.NetworkstartPosition = globalPosition;
+-        component.NetworkstartRotation = rotation;
+         component.NetworkstartingVelocity = startingVel;
+         component.Networkloadout = loadout;
+         component.NetworkfuelLevel = Mathf.Clamp(fuelLevel, 0f, 1f);
+@@ -34,7 +33,7 @@ public static class SpawnerPatches
+         component.bravery = bravery;
+         component.SetLiveryKey(livery);
+         component.NetworkplayerRef = networkPlayerRef;
+-        component.NetworkunitName = component.definition.unitName;
++        component.NetworkunitGroupId = PersistentID.None;
+ 
+         if (component.TryGetComponent<Airbase>(out var airbase))
+         {
+diff --git a/src/PlayerShipPropulsion.cs b/src/PlayerShipPropulsion.cs
+index e364ad4..07cf7e2 100644
+--- a/src/PlayerShipPropulsion.cs
++++ b/src/PlayerShipPropulsion.cs
+@@ -33,7 +33,7 @@ public class PlayerShipPropulsion : MonoBehaviour, IEngine
+         aircraft = part.parentUnit as Aircraft;
+         if (aircraft == null) Destroy(this);
+         
+-        part.onDetachFromParent += (p) => DisablePropulsion();
++        part.OnDetach += (p) => DisablePropulsion(); // 0.35 no longer raises ShipPart.onDetachFromParent
+         foreach (var cp in criticalParts)
+         {
+             cp.onApplyDamage += (e) => {
+@@ -132,7 +132,7 @@ public class PlayerShipPropulsion : MonoBehaviour, IEngine
+         return 1f;
+     }
+ 
+-    public void SetInteriorSounds(bool useInteriorSound)
++    public void SetCockpitSounds(bool useCockpitSounds)
+     {
+         return;
+     }
+diff --git a/src/Systems/AIHeloPlayerNavalResupply.cs b/src/Systems/AIHeloPlayerNavalResupply.cs
+index 1c063e1..384f1f7 100644
+--- a/src/Systems/AIHeloPlayerNavalResupply.cs
++++ b/src/Systems/AIHeloPlayerNavalResupply.cs
+@@ -14,54 +14,34 @@ public class AIHeloPlayerNavalResupply : AIHeloTransportState
+ 
+ 	private Aircraft targetUnit;
+ 
+-	private static void UpdatePlayerLZ(ref TransportDestination destination, Aircraft aircraft, Aircraft targetUnit)
+-	{
+-		Vector3 dir = (aircraft.GlobalPosition() - targetUnit.GlobalPosition()).normalized;
+-		dir.y = 0f;
+-		GlobalPosition gp = targetUnit.GlobalPosition() + dir * (30f + targetUnit.maxRadius);
+-		float num = Mathf.Min(FastMath.Distance(aircraft.GlobalPosition(), targetUnit.GlobalPosition()) / Mathf.Max(aircraft.speed, 1f), 30f);
+-		destination.slope = 0f;
+-		if (targetUnit.speed * 10f > targetUnit.maxRadius)
+-		{
+-			Vector3 velocity = targetUnit.rb.velocity;
+-			velocity.y = 0f;
+-			velocity = velocity.normalized * targetUnit.maxRadius + velocity * (20f + num);
+-			destination.touchdownPoint = targetUnit.GlobalPosition() + velocity;
+-			GlobalPosition targetPosition = targetUnit.GlobalPosition() + Vector3.Project(aircraft.GlobalPosition() - targetUnit.GlobalPosition(), velocity);
+-			destination.dropConditionsMet = FastMath.InRange(aircraft.GlobalPosition(), targetPosition, 50f);
+-		}
+-		else
+-		{
+-			destination.touchdownPoint = gp;
+-			destination.dropConditionsMet = FastMath.InRange(aircraft.GlobalPosition(), destination.touchdownPoint, 50f);
+-		}
+-	}
+-	
+-	[HarmonyPatch(typeof(AIHeloTransportState), nameof(AIHeloTransportState.SearchForLandingSpot))]
++	// 0.35 rewrote AIHeloTransportState: the naval supply run now targets the
++	// ship most in need of rearm. Redirect it at the requesting player's ship instead.
++	[HarmonyPatch(typeof(AIHeloTransportState), nameof(AIHeloTransportState.TransportNavalSupply))]
+ 	[HarmonyPrefix]
+-	public static bool PlayerResupply_Prefix(AIHeloTransportState __instance)
++	public static bool PlayerResupply_Prefix(AIHeloTransportState __instance, bool enterMode, bool checkMode)
+ 	{
+ 		if (__instance is not AIHeloPlayerNavalResupply resupply) return true;
+-		if (resupply.targetUnit == null) return true;
++		if (resupply.targetUnit == null || resupply.targetUnit.disabled) return true;
+ 
+-		if (Time.timeSinceLevelLoad - resupply.lastLandingSpotCheck < 3f) return false;
+-		foreach (WeaponStation ws in resupply.aircraft.weaponStations)
++		if (enterMode || checkMode)
+ 		{
+-			if (ws.WeaponInfo.cargo)
+-			{
+-				resupply.aircraft.weaponManager.currentWeaponStation = ws;
+-				break;
+-			}
++			resupply.stateDisplayName = $"Delivering Naval Supplies to player: {resupply.targetUnit.Player.GetDisplayName(PlayerNameContext.ChatOrLeaderboard)}";
+ 		}
++		if (!checkMode) return true; // vanilla flies to transportPosition and drops the cargo
+ 
+-		if (!resupply.aircraft.weaponManager.currentWeaponStation.WeaponInfo.rearmShip) return true; //before time set to allow base ai to handle if this is not a ship rearm somehow
+-		resupply.lastLandingSpotCheck = Time.timeSinceLevelLoad;
+ 		resupply.pilot.flightInfo.EnemyContact = true;
+-
+-		resupply.transportDestination.validMission = true;
+-		UpdatePlayerLZ(ref resupply.transportDestination, resupply.aircraft, resupply.targetUnit);
+-		resupply.transportMode = TransportMode.NavalSupply;
+-		resupply.stateDisplayName = $"Delivering Naval Supplies to player: {resupply.targetUnit.Player.GetDisplayName(PlayerNameContext.ChatOrLeaderboard)}";
++		Vector3 velocity = resupply.targetUnit.rb != null ? resupply.targetUnit.rb.linearVelocity : Vector3.zero;
++		resupply.transportPosition = resupply.targetUnit.GlobalPosition() + 30f * velocity;
+ 		return false;
+ 	}
+-}
+\ No newline at end of file
++
++	// BOTE's supply pallets were saved before Rearmer.Naval existed, so vanilla ChooseMission
++	// picks LandSupply for them. A player resupply is always a naval run.
++	[HarmonyPatch(typeof(AIHeloTransportState), nameof(AIHeloTransportState.ChooseMission))]
++	[HarmonyPostfix]
++	public static void ChooseMission_Postfix(AIHeloTransportState __instance)
++	{
++		if (__instance is AIHeloPlayerNavalResupply && __instance.transportMode == TransportMode.LandSupply)
++			__instance.SwitchTransportMode(TransportMode.NavalSupply);
++	}
++}
+diff --git a/src/Systems/AircraftSwitcher.cs b/src/Systems/AircraftSwitcher.cs
+index 5f283c4..f5f845c 100644
+--- a/src/Systems/AircraftSwitcher.cs
++++ b/src/Systems/AircraftSwitcher.cs
+@@ -93,8 +93,8 @@ public class AircraftSwitcher : NetworkSceneSingleton<AircraftSwitcher>
+ 				{
+ 					oldAircraft.onDisableUnit -= HUDAppManager.i.HUDAppManager_OnUnitDisable;
+ 					oldAircraft.onDisableUnit -= MFDAppManager.i.HUDAppManager_OnUnitDisable;
+-					PlayerSettings.OnApplyOptions -= HUDAppManager.i.RefreshSettings;
+-					PlayerSettings.OnApplyOptions -= MFDAppManager.i.RefreshSettings;
++					PlayerSettings.OnApplyOptions.RemoveListener(HUDAppManager.i);
++					PlayerSettings.OnApplyOptions.RemoveListener(MFDAppManager.i);
+ 					Destroy(HUDAppManager.i.gameObject);
+ 					Destroy(MFDAppManager.i.gameObject);
+ 				}
+@@ -150,14 +150,15 @@ public class AircraftSwitcher : NetworkSceneSingleton<AircraftSwitcher>
+ [HarmonyPatch(typeof(MapLoader))]
+ public class AircraftSwitcherSpawnPatch
+ {
+-	[HarmonyPatch(nameof(MapLoader.LoadScene))]
++	// 0.35 replaced MapLoader.LoadScene(SceneKey) with Load(MapDetails). ChangedScene means the
++	// root scene (and its SceneEssentials) was freshly loaded, so the mod singletons need respawning.
++	[HarmonyPatch(nameof(MapLoader.Load), typeof(MapDetails), typeof(System.IProgress<float>), typeof(LoadingFade?))]
+ 	[HarmonyPostfix]
+-	private static async UniTask<MapLoader.LoadResult> Postfix(UniTask<MapLoader.LoadResult> __result, MapLoader.SceneKey key)
++	private static async UniTask<MapLoader.LoadResult> Postfix(UniTask<MapLoader.LoadResult> __result)
+ 	{
+-		
+ 		MapLoader.LoadResult status = await __result;
+ 
+-		if (status == MapLoader.LoadResult.ChangedScene && key.Path.Contains("GameWorld") && NetworkManagerNuclearOption.i.Server.Active)
++		if (status == MapLoader.LoadResult.ChangedScene && NetworkManagerNuclearOption.i.Server.Active && GameObject.Find("SceneEssentials") != null)
+ 		{
+ 			SetupScene();
+ 		}
+diff --git a/src/Systems/RadialMenu.cs b/src/Systems/RadialMenu.cs
+index 3fa23e7..b7f2c84 100644
+--- a/src/Systems/RadialMenu.cs
++++ b/src/Systems/RadialMenu.cs
+@@ -90,7 +90,7 @@ public class CustomMenuAction : RadialMenuAction
+ 		return false;
+ 	}
+ 
+-	[HarmonyPatch(typeof(SceneSingleton<RadialMenuMain>), nameof(SceneSingleton<>.Awake))]
++	[HarmonyPatch(typeof(SceneSingleton<RadialMenuMain>), nameof(SceneSingleton<RadialMenuMain>.Awake))]
+ 	[HarmonyPostfix]
+ 	private static void Awake_Prefix(SceneSingleton<RadialMenuMain> __instance)
+ 	{
+diff --git a/src/Systems/ResupplyController.cs b/src/Systems/ResupplyController.cs
+index f51d143..cafe817 100644
+--- a/src/Systems/ResupplyController.cs
++++ b/src/Systems/ResupplyController.cs
+@@ -61,7 +61,7 @@ public class ResupplyController : NetworkBehaviour
+ 		var def = resupplyAircrafts[0];
+ 		var livery = new LiveryKey(def.aircraftParameters.GetRandomLiveryForFaction(aircraft.NetworkHQ.faction));
+ 		var loadout = def.aircraftParameters.StandardLoadouts[7];
+-		var result = airbase.TrySpawnAircraft(null, resupplyAircrafts[0], livery, loadout.loadout, loadout.FuelRatio);
++		var result = airbase.TrySpawnAircraft(null, resupplyAircrafts[0], livery, loadout.loadout, null, loadout.FuelRatio);
+ 		yield return new WaitForFixedUpdate();
+ 		if (!result.Allowed || result.Hangar == null) yield break;
+ 		if (result.DelayedSpawn)
+diff --git a/src/UI/ShipHUD.cs b/src/UI/ShipHUD.cs
+index 7bd682e..e6a7a48 100644
+--- a/src/UI/ShipHUD.cs
++++ b/src/UI/ShipHUD.cs
+@@ -50,7 +50,7 @@ public class ShipHUD : HUDApp
+         
+         lastDisembarkRefresh = 0f;
+         
+-        ThemeManager.ThemeGroupChanged += ShipHUD_OnThemeGroupChanged;
++        ThemeManager.ThemeGroupChanged.AddListener(this, ShipHUD_OnThemeGroupChanged);
+         ShipHUD_OnThemeGroupChanged();
+     }
+ 
+@@ -63,7 +63,7 @@ public class ShipHUD : HUDApp
+ 
+     private void OnDestroy()
+     {
+-        ThemeManager.ThemeGroupChanged -= ShipHUD_OnThemeGroupChanged;
++        ThemeManager.ThemeGroupChanged.RemoveListener(this);
+     }
+ 
+     public override void Refresh()
+diff --git a/src/Weapons/MountedLocator.cs b/src/Weapons/MountedLocator.cs
+index 5c268b4..05d6f15 100644
+--- a/src/Weapons/MountedLocator.cs
++++ b/src/Weapons/MountedLocator.cs
+@@ -18,7 +18,7 @@ public class MountedLocator : Weapon
+ 		base.AttachToHardpoint(aircraft, hardpoint, weaponMount);
+ 		this.aircraft = aircraft;
+ 		aircraft.onRadarWarning += RadarLocator_OnRadarWarning;
+-		hardpoint.part.onParentDetached += MountedLocator_OnPartDetached;
++		hardpoint.part.OnDetach += MountedLocator_OnPartDetached;
+ 	}
+ 
+ 	private void RadarLocator_OnRadarWarning(Aircraft.OnRadarWarning radarWarning)
+diff --git a/src/Weapons/NetworkMissileLauncher.cs b/src/Weapons/NetworkMissileLauncher.cs
+index e2360d7..32feddc 100644
+--- a/src/Weapons/NetworkMissileLauncher.cs
++++ b/src/Weapons/NetworkMissileLauncher.cs
+@@ -207,7 +207,7 @@ public class NetworkMissileLauncher : Weapon
+ 
+             if (attachedUnit != null && attachedUnit.IsServer)
+             {
+-                attachedUnit.RpcSyncAmmoCount(weaponStation.Number, weaponStation.Ammo);
++                attachedUnit.SendRpcSyncAmmoCount(weaponStation.Number);
+                 attachedUnit.NetworkHQ?.missionStatsTracker.MunitionCost(attachedUnit, info.costPerRound);
+             }
+ 
+@@ -320,7 +320,7 @@ public class NetworkMissileLauncher : Weapon
+ 
+         if (attachedUnit != null && attachedUnit.IsServer && weaponStation != null)
+         {
+-            attachedUnit.RpcSyncAmmoCount(weaponStation.Number, weaponStation.Ammo);
++            attachedUnit.SendRpcSyncAmmoCount(weaponStation.Number);
+         }
+     }
+ 
+diff --git a/src/Weapons/SubmunitionDispenserEnhanced.cs b/src/Weapons/SubmunitionDispenserEnhanced.cs
+index 08b97e1..92b1611 100644
+--- a/src/Weapons/SubmunitionDispenserEnhanced.cs
++++ b/src/Weapons/SubmunitionDispenserEnhanced.cs
+@@ -29,7 +29,7 @@ public class SubmunitionDispenserEnhanced : SubmunitionDispenser
+ 			if (ApproachCheck())
+ 			{
+ 				missile.NetworkHQ.RpcUpdateTrackingInfo(missile.targetID);
+-				missile.Damage(dmgID, new DamageInfo(0f, 0f, 0f, 1f));
++				missile.Damage(damageableIndex, new DamageInfo(0f, 0f, 0f, 1f));
+ 			}
+ 		}
+ 	}
