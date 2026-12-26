@@ -237,8 +237,14 @@ internal sealed class ShipScreen : HUDApp
 		var lines = Header(24f);
 		var holding = !SceneSingleton<CombatHUD>.i.turretAutoControl;
 		lines.Append($"TURRETS<pos=60%>{(holding ? Colour(warn, "HOLD FIRE") : Colour(good, "ENGAGE AT WILL"))}\n");
+		var rows = TurretRows;
+		if (LaunchCells.Has(ship))
+		{
+			rows--;
+			lines.Append($"LAUNCH CELLS<pos=60%>{(!LaunchCells.AtWill.Value ? "BY HAND" : holding ? Colour(warn, "HOLD FIRE") : Colour(good, "ENGAGE AT WILL"))}\n");
+		}
 		// The last line is for either one more turret or the number that did not fit.
-		var shown = turrets.Count > TurretRows ? TurretRows - 1 : turrets.Count;
+		var shown = turrets.Count > rows ? rows - 1 : turrets.Count;
 		foreach (var (name, turret) in turrets.Take(shown))
 		{
 			lines.Append($"{name}<pos=31%>");
@@ -260,7 +266,7 @@ internal sealed class ShipScreen : HUDApp
 			lines.Append('\n');
 		}
 		if (turrets.Count > shown) lines.Append($"+{turrets.Count - shown} more turrets");
-		else Stores(lines, TurretRows - shown);
+		else Stores(lines, rows - shown);
 		return lines.ToString();
 	}
 

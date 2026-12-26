@@ -130,6 +130,19 @@ internal static class WeaponPatches
 	}
 }
 
+// Some ships have no countermeasures, and the game then throws an error on every physics step while the key is held.
+[HarmonyPatch(typeof(CountermeasureManager))]
+internal static class NoCountermeasuresPatch
+{
+	[HarmonyPatch(nameof(CountermeasureManager.DeployCountermeasure))]
+	[HarmonyPrefix]
+	private static bool Deploy(CountermeasureManager __instance) => __instance.StationCount > 0;
+
+	[HarmonyPatch(nameof(CountermeasureManager.NextCountermeasure))]
+	[HarmonyPrefix]
+	private static bool Next(CountermeasureManager __instance) => __instance.StationCount > 0;
+}
+
 [HarmonyPatch(typeof(InertialSeekerShell), nameof(InertialSeekerShell.UpdateTargetPosition))]
 internal static class ShellPatches
 {

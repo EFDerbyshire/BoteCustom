@@ -21,7 +21,7 @@ namespace BoteCustom;
 [BepInIncompatibility("phoenix.shippack.bote")]
 [BepInIncompatibility("bote.moddedaircraft")]
 [BepInIncompatibility("bote.turretfix")]
-[BepInPlugin("bote.custom", "BOTE Custom", "1.4.0")]
+[BepInPlugin("bote.custom", "BOTE Custom", "1.5.0")]
 public class Plugin : BaseUnityPlugin
 {
 	internal static ManualLogSource Log;
@@ -29,6 +29,7 @@ public class Plugin : BaseUnityPlugin
 	private void Awake()
 	{
 		Log = Logger;
+		LaunchCells.Setup(Config);
 		var harmony = new Harmony("bote.custom");
 		// One at a time, so a patch that a mod or game update breaks does not take the others down with it.
 		foreach (var type in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
@@ -44,6 +45,8 @@ public class Plugin : BaseUnityPlugin
 		}
 		if (Expansion2082.Installed) SupercarrierRules.Revive(harmony);
 	}
+
+	private void Update() => LaunchCells.Update();
 
 	internal static bool Has(string guid) => Chainloader.PluginInfos.ContainsKey(guid);
 }
