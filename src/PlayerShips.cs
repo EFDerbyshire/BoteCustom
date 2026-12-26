@@ -129,12 +129,13 @@ internal static class PlayerShips
 		("Aryx_EscortCarrier1", "Aryx_EscortCarrier_Hull_R/Aryx_EscortCarrier_Tower", new(-0.08f, 2.39f, 13.68f), new(-0.08f, 17.47f, 8.5f), new(-0.08f, 0.77f, 12.2f), DevotionSlots, 3f, 3f, 1500),
 		("Aryx_MissileFrigate_Styx", "Aryx_MissileFrigate_Hull_Mast", new(0f, -2.16f, 0.15f), new(0f, 6.42f, 0.37f), new(0f, -3.78f, 1.17f), StyxSlots, 2f, 1f, 0),
 		("Aryx_Gunboat1", "Aryx_Gunboat1_Hull_F/Aryx_Gunboat1_Bridge", new(0f, 1.42f, -0.11f), new(0f, 5.7f, -0.09f), new(0f, 0.3f, 1.41f), NoSlots, 2.5f, 1.5f, 0),
-		("Aryx_USV1", "Aryx_USV1_Bow", new(0f, 1.67f, -6.38f), new(0f, 3f, -4.16f), new(0f, 0.05f, -3.36f), NoSlots, 1.3f, 3f, 0)
+		("Aryx_USV1", "Aryx_USV1_Bow", new(0f, 1.67f, -6.38f), new(0f, 3f, -4.16f), new(0f, 0.05f, -3.36f), NoSlots, 1.3f, 3f, 0),
+		(Resolute.Key, "Hull_Bridge", new(0f, 18.12f, 23.43f), new(0f, 45f, 6.6f), new(0f, 16.5f, 21.95f), NoSlots, 2.5f, 2f, 0) // measured from its model, see Build
 	};
 	internal const string Supercarrier = "P_SuperCarrier1"; // from Expansion 2082
 	private const string DonorKey = "Destroyer1_Player";
 
-	// Our own mounts: the weapon is already on the hull. For launchers, also what to load it with.
+	// Our own mounts: the weapon is already on the hull. For launchers that can be swapped, also what to load it with.
 	internal static readonly Dictionary<WeaponMount, (NetworkMissileLauncher Like, int Ammo, int Magazines)> Mounts = new();
 	internal static readonly HashSet<UnitDefinition> Definitions = new();
 
@@ -234,6 +235,7 @@ internal static class PlayerShips
 		var donor = Object.Instantiate(donorDefinition.unitPrefab, Holder);
 		ship.name = key;
 		ship.GetNetworkIdentity().PrefabHash = StableHash(key);
+		Resolute.Strip(ship);
 
 		var map = new Dictionary<Object, Object>();
 		var replaced = new List<Component>();
@@ -275,13 +277,22 @@ internal static class PlayerShips
 		{
 			if (launcher.launchTransforms.Length < 2) launcher.launchTransforms = Cells(launcher);
 			var copy = (NetworkMissileLauncher)Cloner.CopyComponent(launcher, launcher.gameObject, typeof(NetworkMissileLauncher));
-			copy.ammo = Mathf.Min(launcher.ammo, launcher.launchTransforms.Length);
-			copy.magazineCount = launcher.ammo / copy.ammo - 1;
+			var rounds = Mathf.Max(launcher.ammo, launcher.GetFullAmmo()); // launchers with a magazine of their own count it only in the second
+			copy.ammo = Mathf.Min(rounds, launcher.launchTransforms.Length);
+			copy.magazineCount = rounds / copy.ammo - 1;
 			copy.bayDoors = Array.Empty<BayDoor>();
 			Replace(launcher, copy);
 		}
 
 		var bridgePart = ship.transform.Find(layout.BridgePart).GetComponent<AircraftShipPart>();
+		// The Resolute's hull parts are placed by its mod while loading; only its model stays put.
+		if (ship.transform.Find("ResoluteVisual") is { } model)
+		{
+			var shift = model.position - bridgePart.transform.position;
+			layout.Bridge += shift;
+			layout.OutsideCamera += shift;
+			layout.Pilot += shift;
+		}
 		var hangar = ship.GetComponentsInChildren<Hangar>(true).FirstOrDefault(h => h.spawnTransform != null);
 		var airbase = ship.GetComponent<Airbase>(); // boats have none, and nothing that needs one
 
@@ -434,12 +445,12 @@ internal static class PlayerShips
 			var launcher = group.First() as NetworkMissileLauncher;
 			var cells = launcher != null && launcher.GetComponentInParent<Turret>(true) == null;
 
-			WeaponMount Mount(string id, WeaponInfo weapon, string label, int rounds, string description)
+			WeaponMount Mount(string id, WeaponInfo weapon, string label, int rounds, int total, string description)
 			{
 				var mount = ScriptableObject.CreateInstance<WeaponMount>();
 				mount.name = mount.jsonKey = $"{key}_{id}";
 				mount.info = weapon;
-				mount.mountName = $"{label} x{(cells ? rounds : 1) * places.Count}";
+				mount.mountName = $"{label} x{(cells ? total : places.Count)}";
 				mount.description = description;
 				mount.ammo = rounds;
 				mount.GearSafety = false;
@@ -452,8 +463,8 @@ internal static class PlayerShips
 				return mount;
 			}
 
-			var stock = Mount(slot == null ? info.name : $"{slot.Name}_{info.name}", info, name, places[0].Where(w => w.info == info).Sum(Rounds), info.description);
-			Mounts[stock] = cells ? (launcher, launcher.ammo, launcher.magazineCount) : default;
+			var stock = Mount(slot == null ? info.name : $"{slot.Name}_{info.name}", info, name, places[0].Where(w => w.info == info).Sum(Rounds), group.Sum(Rounds), info.description);
+			Mounts[stock] = cells && slot != null ? (launcher, launcher.ammo, launcher.magazineCount) : default;
 			var options = new List<WeaponMount> { null, stock }; // the game treats the first option as "empty"
 			foreach (var option in Options(slot, cells))
 			{
@@ -472,7 +483,7 @@ internal static class PlayerShips
 				// The same launcher with another missile, and as many more or fewer as BOTE gives its own ships.
 				var like = theirs.prefab.GetComponentInChildren<NetworkMissileLauncher>(true);
 				var (ammo, magazines) = Fit(Rounds(launcher), launcher.launchTransforms.Length, Rounds(like), Rounds(same.prefab.GetComponentInChildren<NetworkMissileLauncher>(true)));
-				var mount = Mount($"{slot.Name}_{option}", like.info, like.info.weaponName, ammo * (1 + magazines), theirs.description);
+				var mount = Mount($"{slot.Name}_{option}", like.info, like.info.weaponName, ammo * (1 + magazines), ammo * (1 + magazines) * places.Count, theirs.description);
 				Mounts[mount] = (like, ammo, magazines);
 				options.Add(mount);
 			}

@@ -40,6 +40,7 @@ internal static class PhysicsPatches
 		rb.mass = bridge.aircraft.partLookup.Where(p => p != null && !p.IsDetached()).Sum(p => p.mass);
 		rb.ResetCenterOfMass();
 		rb.ResetInertiaTensor();
+		Resolute.Balance(bridge.aircraft);
 		return false;
 	}
 }
@@ -72,6 +73,7 @@ internal static class WeaponPatches
 				launcher.magazineCount = load.Magazines;
 				launcher.ResetAmmoState();
 			}
+			else if (weapon is NetworkMissileLauncher { magazineCapacity: > 0 } own) own.ResetAmmoState(); // each keeps its own load
 			aircraft.weaponManager.RegisterWeapon(weapon, mount.WeaponMount, __instance);
 		}
 		if (turret == null) return;

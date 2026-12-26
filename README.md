@@ -9,6 +9,7 @@ Install it once. The ships, aircraft and missiles of the mods below appear in BO
 | [Expansion 2082](https://github.com/kingwixly/Expansion2082) | Kairos, Atrox, Nekton, Mohawk and the Aethel supercarrier |
 | [Aryx Naval Expansion](https://github.com/Aryx3D/Aryx-Naval-Expansion) | Atlas, Prometheus, Ironside, Andromeda, Devotion, Styx, the gunboat and the unmanned boat |
 | [Phoenix's Ship Pack](https://github.com/phoenix15099/NO_1509_ShipPack) | Destrier, nuclear Destrier and Rayleigh |
+| Resolute, in its version for game 0.35 | The Resolute battlecruiser, with its default loadout |
 | Aircraft mods | Their aircraft, on the BOTE versions of the ships they fit |
 | Weapon mods | Their missiles, in the launchers they fit |
 
