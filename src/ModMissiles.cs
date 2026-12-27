@@ -112,6 +112,8 @@ internal static class ModMissiles
 		{
 			launcher.info = info;
 			launcher.missile = missile;
+			// BOTE's launcher drops a shot that comes sooner than its own interval, so it must not be slower than the missile's.
+			if (info.fireInterval > 0f) launcher.fireInterval = Mathf.Min(launcher.fireInterval, info.fireInterval);
 		}
 		mount.mountName = launchers.Length > 1 ? $"{info.weaponName} x{launchers.Length}" : info.weaponName; // the way the game names BOTE's own
 		return mount;
